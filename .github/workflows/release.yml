@@ -1,0 +1,25 @@
+name: 发布
+on:
+  push:
+    paths: [.github/workflows/release.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          SHA: faf953155c8c22bb7bbd07e7a11b6bf59c41ef1beba56418721f89d3be30b45f
+          OLD: 940646440
+        run: |
+          set -e
+          src=$(gh api "repos/$R/releases" --jq '[.[]|select(.draft and .tag_name=="upload-tmp")][0].assets[0].id')
+          gh api -H 'Accept: application/octet-stream' "repos/$R/releases/assets/$src" > DragonThrone-1.0-setup.new.exe
+          echo "$SHA  DragonThrone-1.0-setup.new.exe" | sha256sum -c
+          gh release upload v1.0 DragonThrone-1.0-setup.new.exe -R "$R"
+          new=$(gh api "repos/$R/releases/tags/v1.0" --jq ".assets[]|select(.name==\"DragonThrone-1.0-setup.new.exe\" and .state==\"uploaded\" and .digest==\"sha256:$SHA\")|.id")
+          test -n "$new"
+          gh api -X DELETE "repos/$R/releases/assets/$OLD"
+          gh api -X PATCH "repos/$R/releases/assets/$new" -f name=DragonThrone-1.0-setup.exe --jq .name
